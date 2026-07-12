@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ร้านอาหาร POS — Live Demo</title>
+<style>
+  :root{
+    --paper:#FBF3E9; --ink:#2B2118; --ink-soft:rgba(43,33,24,.6); --ink-faint:rgba(43,33,24,.35);
+    --chili:#C6432B; --chili-dark:#A1341F; --turmeric:#E3A008; --jade:#1F8A5F;
+    --kds-bg:#141312; --kds-card:#1F1D1B; --kds-border:#332F2B;
+    --new:#E14B3C; --cooking:#E8A93B; --ready:#2FA86A; --served:#6B6864;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Tahoma,sans-serif;background:var(--paper);color:var(--ink);}
+  h1,h2,h3,.display{font-family:'Trebuchet MS',sans-serif;font-weight:700;}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
+  input,textarea,select{font-family:inherit;}
+  .hidden{display:none !important;}
+
+  /* ---- top switcher ---- */
+  #switcher{position:sticky;top:0;z-index:100;background:var(--ink);color:var(--paper);
+    display:flex;align-items:center;gap:6px;padding:10px 14px;flex-wrap:wrap;}
+  #switcher .brand{font-weight:700;margin-right:12px;color:var(--turmeric);}
+  #switcher button{padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600;color:rgba(251,243,233,.55);}
+  #switcher button.active{background:var(--chili);color:#fff;}
+  #switcher .hint{margin-left:auto;font-size:11px;color:rgba(251,243,233,.35);}
+
+  #app{min-height:calc(100vh - 48px);}
+  .container{max-width:1100px;margin:0 auto;padding:20px;}
+
+  /* ---- home ---- */
+  .home-hero{text-align:center;padding:60px 20px;}
+  .home-hero h1{font-size:32px;margin:0 0 8px;color:var(--chili);}
+  .home-hero p{color:var(--ink-soft);max-width:520px;margin:0 auto 24px;}
+  .role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;max-width:900px;margin:0 auto;padding:0 20px 60px;}
+  .role-card{background:#fff;border-radius:18px;padding:22px;text-align:left;border:1px solid rgba(43,33,24,.06);transition:.15s;}
+  .role-card:hover{box-shadow:0 8px 24px rgba(43,33,24,.08);transform:translateY(-2px);}
+  .role-card .emoji{font-size:28px;}
+  .role-card h3{margin:10px 0 4px;font-size:16px;}
+  .role-card p{margin:0;font-size:13px;color:var(--ink-soft);}
+
+  /* ---- customer ---- */
+  .table-picker{display:flex;gap:6px;flex-wrap:wrap;padding:14px 20px 0;}
+  .table-picker button{padding:6px 12px;border-radius:999px;font-size:12px;border:1px solid rgba(43,33,24,.15);}
+  .table-picker button.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .subtabs{display:flex;gap:8px;padding:14px 20px 0;}
+  .subtabs button{padding:8px 16px;border-radius:999px;font-size:13px;font-weight:600;background:#fff;border:1px solid rgba(43,33,24,.08);color:var(--ink-soft);}
+  .subtabs button.active{background:var(--chili);color:#fff;border-color:var(--chili);}
+  .searchbar{margin:14px 20px 0;position:relative;}
+  .searchbar input{width:100%;padding:11px 14px;border-radius:12px;border:1px solid rgba(43,33,24,.12);font-size:14px;}
+  .cat-pills{display:flex;gap:8px;overflow-x:auto;padding:14px 20px 0;}
+  .cat-pills button{white-space:nowrap;padding:7px 16px;border-radius:999px;font-size:13px;font-weight:500;background:#fff;border:1px solid rgba(43,33,24,.1);color:var(--ink-soft);}
+  .cat-pills button.active{background:var(--ink);color:var(--paper);}
+  .menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:16px 20px 100px;}
+  .item-card{background:#fff;border-radius:16px;overflow:hidden;border:1px solid rgba(43,33,24,.05);text-align:left;box-shadow:0 1px 3px rgba(43,33,24,.04);}
+  .item-card img{width:100%;height:100px;object-fit:cover;display:block;}
+  .item-card .body{padding:10px 12px;}
+  .item-card .name{font-size:13px;font-weight:600;line-height:1.3;min-height:34px;}
+  .item-card .price{color:var(--chili);font-weight:700;font-size:13px;margin-top:6px;}
+  .item-card:not(.unavailable){cursor:pointer;}
+  .item-card.unavailable{opacity:.4;}
+
+  .action-bar{position:fixed;bottom:0;left:0;right:0;background:rgba(251,243,233,.97);backdrop-filter:blur(6px);
+    border-top:1px solid rgba(43,33,24,.08);display:flex;gap:10px;padding:10px 16px;z-index:50;}
+  .action-bar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--ink-soft);padding:8px 0;}
+  .action-bar .cart-btn{flex:1.5;background:var(--chili);color:#fff;border-radius:16px;flex-direction:row;font-size:14px;font-weight:700;position:relative;gap:8px;}
+  .cart-badge{position:absolute;top:-8px;right:10px;background:var(--turmeric);color:var(--ink);font-size:11px;font-weight:700;
+    width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+
+  .overlay{position:fixed;inset:0;background:rgba(43,33,24,.45);display:flex;align-items:flex-end;justify-content:center;z-index:200;}
+  .sheet{background:var(--paper);width:100%;max-width:440px;max-height:88vh;overflow-y:auto;border-radius:22px 22px 0 0;}
+  .sheet img{width:100%;height:170px;object-fit:cover;}
+  .sheet-body{padding:20px;}
+  .sheet-body h2{margin:0 0 4px;font-size:19px;}
+  .sheet-body .desc{color:var(--ink-soft);font-size:13px;margin:0 0 8px;}
+  .sheet-body .price{color:var(--chili);font-weight:700;}
+  .section-label{font-size:13px;font-weight:700;margin:16px 0 8px;}
+  .pill-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .pill-row button{padding:7px 14px;border-radius:999px;font-size:13px;border:1px solid rgba(43,33,24,.15);color:var(--ink-soft);}
+  .pill-row button.sel{background:var(--chili);color:#fff;border-color:var(--chili);}
+  .topping-row{display:flex;align-items:center;justify-content:space-between;border:1px solid rgba(43,33,24,.08);border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:13px;}
+  textarea.note-input{width:100%;border:1px solid rgba(43,33,24,.12);border-radius:12px;padding:10px 12px;font-size:13px;resize:none;}
+  .qty-row{display:flex;align-items:center;justify-content:space-between;margin-top:16px;}
+  .stepper{display:flex;align-items:center;gap:12px;}
+  .stepper button{width:32px;height:32px;border-radius:50%;border:1px solid rgba(43,33,24,.18);}
+  .big-btn{width:100%;background:var(--chili);color:#fff;font-weight:700;border-radius:16px;padding:14px;font-size:15px;margin-top:18px;}
+  .big-btn.jade{background:var(--jade);}
+  .big-btn:disabled{opacity:.4;}
+  .ghost-btn{width:100%;border:1px solid rgba(43,33,24,.15);color:var(--ink-soft);font-weight:600;border-radius:16px;padding:12px;font-size:13px;}
+
+  .cart-line{display:flex;gap:10px;border-bottom:1px solid rgba(43,33,24,.06);padding:12px 0;}
+  .cart-line .meta{font-size:11px;color:var(--turmeric);margin-top:3px;}
+  .cart-line .lprice{color:var(--chili);font-weight:600;font-size:13px;margin-top:3px;}
+
+  .toast{position:fixed;top:60px;left:16px;right:16px;max-width:420px;margin:0 auto;background:var(--ink);color:var(--paper);
+    padding:13px 18px;border-radius:12px;font-size:13px;text-align:center;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,.25);}
+
+  .status-card{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px rgba(43,33,24,.05);}
+  .status-card .head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:12px;}
+  .step{display:flex;align-items:center;gap:10px;font-size:13px;padding:4px 0;color:var(--ink-faint);}
+  .step.done{color:var(--ink);font-weight:600;}
+  .step .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink-faint);flex:none;}
+  .step.done .dot{background:var(--jade);border-color:var(--jade);}
+  .order-items-mini{border-top:1px solid rgba(43,33,24,.06);margin-top:10px;padding-top:10px;font-size:12px;}
+  .order-items-mini div{display:flex;justify-content:space-between;padding:2px 0;color:var(--ink-soft);}
+
+  /* ---- kitchen ---- */
+  .kds{background:var(--kds-bg);color:#fff;min-height:calc(100vh - 48px);}
+  .kds-header{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:1px solid var(--kds-border);}
+  .kds-header h2{margin:0;font-size:20px;}
+  .kds-header .sub{color:rgba(255,255,255,.4);font-size:13px;}
+  .call-banner{background:var(--new);padding:12px 24px;font-weight:700;display:flex;align-items:center;gap:8px;}
+  .call-banner button{margin-left:auto;background:rgba(255,255,255,.2);padding:5px 12px;border-radius:8px;font-size:12px;}
+  .kds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;padding:20px;}
+  .kcard{background:var(--kds-card);border:2px solid var(--kds-border);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;}
+  .kcard.new-order{border-color:var(--new);animation:pulseb 1.4s infinite;}
+  .kcard.st-cooking{border-color:var(--cooking);}
+  .kcard.st-ready{border-color:var(--ready);}
+  @keyframes pulseb{0%,100%{box-shadow:0 0 0 0 rgba(225,75,60,.5)}50%{box-shadow:0 0 0 7px rgba(225,75,60,0)}}
+  .kcard .top{display:flex;justify-content:space-between;align-items:flex-start;}
+  .kcard .tnum{font-size:26px;font-weight:800;}
+  .kcard .onum{font-size:12px;color:rgba(255,255,255,.4);}
+  .kcard .timer{font-size:19px;font-weight:800;text-align:right;}
+  .kcard .timer.urgent{color:var(--new);}
+  .newbadge{background:var(--new);color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;}
+  .kcard .kitems div{font-size:16px;font-weight:600;margin-bottom:2px;}
+  .kcard .kitems .note{font-size:12px;color:var(--turmeric);font-weight:400;}
+  .kcard .kbtn{margin-top:auto;background:#fff;color:var(--kds-bg);font-weight:800;font-size:15px;border-radius:12px;padding:12px;}
+  .kcard .kbtn.served{background:transparent;color:rgba(255,255,255,.3);text-align:center;padding:12px;}
+  .empty-note{text-align:center;color:rgba(255,255,255,.25);padding:80px 0;grid-column:1/-1;}
+
+  /* ---- cashier ---- */
+  .table-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;padding:20px;}
+  .tcard{border:2px solid rgba(43,33,24,.1);border-radius:16px;padding:16px;background:#fff;text-align:left;}
+  .tcard .tn{font-size:22px;font-weight:800;}
+  .tcard .st{font-size:12px;margin-top:4px;}
+  .tcard.EMPTY{background:#fff;}
+  .tcard.OCCUPIED{background:#EAF2FF;border-color:#93C5FD;}
+  .tcard.COOKING{background:rgba(227,160,8,.08);border-color:var(--turmeric);}
+  .tcard.WAITING_PAYMENT{background:rgba(198,67,43,.08);border-color:var(--chili);animation:pulseb2 1.6s infinite;}
+  @keyframes pulseb2{0%,100%{box-shadow:0 0 0 0 rgba(198,67,43,.35)}50%{box-shadow:0 0 0 6px rgba(198,67,43,0)}}
+  .bill-panel{max-width:560px;margin:0 auto;padding:20px;}
+  .bill-card{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;}
+  .bill-line{display:flex;align-items:center;gap:8px;border-bottom:1px solid rgba(43,33,24,.05);padding:9px 0;font-size:13px;}
+  .bill-line .nm{flex:1;}
+  .qty-mini{display:flex;align-items:center;gap:6px;}
+  .qty-mini button{width:22px;height:22px;border-radius:50%;border:1px solid rgba(43,33,24,.2);font-size:12px;}
+  .sum-row{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;color:var(--ink-soft);}
+  .sum-row.total{font-weight:800;font-size:16px;color:var(--ink);border-top:1px solid rgba(43,33,24,.1);margin-top:6px;padding-top:8px;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0;}
+  .field-row label{font-size:11px;color:var(--ink-soft);display:block;margin-bottom:3px;}
+  .field-row input{width:100%;border:1px solid rgba(43,33,24,.15);border-radius:8px;padding:6px 8px;font-size:13px;}
+  .method-row{display:flex;gap:8px;margin:10px 0;}
+  .method-row button{flex:1;padding:9px;border-radius:10px;border:1px solid rgba(43,33,24,.15);font-size:12px;font-weight:600;color:var(--ink-soft);}
+  .method-row button.sel{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .add-item-list{max-height:180px;overflow-y:auto;border:1px solid rgba(43,33,24,.1);border-radius:10px;margin-bottom:10px;}
+  .add-item-list button{width:100%;text-align:left;padding:9px 12px;font-size:13px;border-bottom:1px solid rgba(43,33,24,.05);display:flex;justify-content:space-between;}
+  .qr-box{text-align:center;padding:10px 0;}
+  .qr-box canvas{border-radius:12px;border:1px solid rgba(43,33,24,.1);}
+
+  /* ---- admin ---- */
+  .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;padding:20px;}
+  .stat-card{background:var(--ink);color:var(--paper);border-radius:18px;padding:20px;grid-column:1/-1;}
+  .stat-card .num{font-size:34px;font-weight:800;margin:4px 0;}
+  .admin-list{background:#fff;border-radius:16px;padding:16px;}
+  .admin-list h3{margin:0 0 10px;font-size:14px;}
+  .admin-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(43,33,24,.05);font-size:13px;}
+  .toggle-btn{font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;}
+  .toggle-btn.on{background:rgba(31,138,95,.12);color:var(--jade);}
+  .toggle-btn.off{background:rgba(43,33,24,.08);color:var(--ink-faint);}
+</style>
+</head>
+<body>
+
+<div id="switcher"></div>
+<div id="app"></div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script>
+/* =========================================================
+   DATA
+   ========================================================= */
+const MENU = [
+  { id:'cat1', name:'อาหารจานเดียว', items:[
+    { id:'m1', name:'ผัดกะเพราหมูสับ', price:60, desc:'ผัดกะเพรารสจัดจ้าน เสิร์ฟพร้อมข้าวสวยร้อนๆ', img:'https://images.unsplash.com/photo-1626200419199-391ae4be7a41?w=400', spicy:true, available:true,
+      toppings:[{id:'t1',name:'ไข่ดาว',price:10},{id:'t2',name:'ไข่เจียว',price:15}] },
+    { id:'m2', name:'ข้าวผัดกุ้ง', price:70, desc:'ข้าวผัดกุ้งสด หอมกลิ่นกระทะ', img:'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400', spicy:true, available:true,
+      toppings:[{id:'t3',name:'ไข่ดาว',price:10}] },
+    { id:'m3', name:'ข้าวมันไก่', price:55, desc:'ไก่ต้มนุ่ม ข้าวมันหอมกลิ่นขิง', img:'https://images.unsplash.com/photo-1569058242253-92a9c755a0ec?w=400', spicy:false, available:true, toppings:[] },
+  ]},
+  { id:'cat2', name:'ก๋วยเตี๋ยว', items:[
+    { id:'m4', name:'ผัดไทยกุ้งสด', price:65, desc:'ผัดไทยสูตรต้นตำรับ เส้นเหนียวนุ่ม', img:'https://images.unsplash.com/photo-1559847844-5315695dadae?w=400', spicy:true, available:true, toppings:[] },
+    { id:'m5', name:'ก๋วยเตี๋ยวต้มยำหมู', price:55, desc:'รสจัดจ้าน เปรี้ยวเผ็ดกำลังดี', img:'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400', spicy:true, available:true, toppings:[] },
+  ]},
+  { id:'cat3', name:'เครื่องดื่ม', items:[
+    { id:'m6', name:'ชาไทยเย็น', price:35, desc:'หวานมัน สูตรดั้งเดิม', img:'https://images.unsplash.com/photo-1558857563-b371033873b8?w=400', spicy:false, available:true, toppings:[] },
+    { id:'m7', name:'น้ำมะนาวโซดา', price:30, desc:'สดชื่น ซ่าเบาๆ', img:'https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=400', spicy:false, available:true, toppings:[] },
+  ]},
+  { id:'cat4', name:'ของหวาน', items:[
+    { id:'m8', name:'ข้าวเหนียวมะม่วง', price:65, desc:'มะม่วงสุกหวาน ข้าวเหนียวมูลนุ่ม', img:'https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?w=400', spicy:false, available:true, toppings:[] },
+  ]},
+];
+const SPICE_LABELS = { NONE:'ไม่เผ็ด', MILD:'เผ็ดน้อย', MEDIUM:'เผ็ดกลาง', HOT:'เผ็ดมาก' };
+const STEPS = [
+  {s:'PENDING', l:'กำลังรอร้านรับออเดอร์'}, {s:'ACCEPTED', l:'ร้านรับออเดอร์แล้ว'},
+  {s:'COOKING', l:'กำลังปรุง'}, {s:'READY', l:'พร้อมเสิร์ฟ'}, {s:'SERVED', l:'เสิร์ฟแล้ว'},
+];
+const NEXT = { PENDING:{l:'รับออเดอร์',n:'ACCEPTED'}, ACCEPTED:{l:'กำลังทำ',n:'COOKING'}, COOKING:{l:'พร้อมเสิร์ฟ',n:'READY'}, READY:{l:'เสิร์ฟแล้ว',n:'SERVED'} };
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const state = {
+  mode: 'home',
+  table: 1,
+  subtab: 'menu',
+  activeCat: 'cat1',
+  search: '',
+  carts: {},         // { [tableNumber]: [ {menuItem, qty, spice, toppingIds, note} ] }
+  orders: [],         // { id, num, table, status, createdAt, items:[{name,unitPrice,qty,spice,toppings,note}] }
+  tables: Array.from({length:8}, (_,i)=>({ number: i+1, status:'EMPTY' })),
+  calls: [],           // { id, table, type:'staff'|'bill', ts, resolved }
+  payments: [],        // { id, table, total, ts }
+  cashierSelectedTable: null,
+  billDraft: { discount:0, service:0, vat:7, method:'QR_PROMPTPAY', qrShown:false },
+  addingItem: false,
+  orderCounter: 0,
+  seenOrderIds: new Set(),
+};
+function cart(){ return state.carts[state.table] || (state.carts[state.table] = []); }
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+function uid(p){ return p + Math.random().toString(36).slice(2,8); }
+function money(n){ return Number(n).toFixed(0); }
+function findItem(id){ for(const c of MENU) for(const it of c.items) if(it.id===id) return it; }
+function toast(msg){
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  document.getElementById('toast-root').appendChild(el);
+  setTimeout(()=>el.remove(), 3200);
+}
+function beep(n=2){
+  try{
+    const ctx = beep._ctx || (beep._ctx = new (window.AudioContext||window.webkitAudioContext)());
+    for(let i=0;i<n;i++){
+      const osc=ctx.createOscillator(), gain=ctx.createGain();
+      osc.type='sine'; osc.frequency.value=880; gain.gain.value=.15;
+      osc.connect(gain).connect(ctx.destination);
+      const t=ctx.currentTime+i*.32; osc.start(t); osc.stop(t+.2);
+    }
+  }catch(e){}
+}
+function tableStatus(n){ return state.tables.find(t=>t.number===n).status; }
+function setTableStatus(n, s){ state.tables.find(t=>t.number===n).status = s; }
+function activeOrdersForTable(n){ return state.orders.filter(o=>o.table===n && o.status!=='CANCELLED'); }
+
+/* =========================================================
+   ACTIONS
+   ========================================================= */
+function submitOrder(){
+  const items = cart();
+  if(items.length===0) return;
+  state.orderCounter++;
+  const order = {
+    id: uid('o'), num: 'A' + String(state.orderCounter).padStart(4,'0'),
+    table: state.table, status:'PENDING', createdAt: Date.now(),
+    items: items.map(l=>({
+      name:l.menuItem.name, unitPrice:l.menuItem.price, qty:l.qty, spice:l.spice,
+      toppings:l.menuItem.toppings.filter(t=>l.toppingIds.includes(t.id)), note:l.note||''
+    }))
+  };
+  state.orders.push(order);
+  setTableStatus(state.table, 'OCCUPIED');
+  state.carts[state.table] = [];
+  state.subtab = 'status';
+  toast('ส่งออเดอร์เรียบร้อย');
+  render();
+}
+function advanceOrder(orderId){
+  const o = state.orders.find(x=>x.id===orderId);
+  if(!o) return;
+  const step = NEXT[o.status];
+  if(!step) return;
+  o.status = step.n;
+  if(o.status==='COOKING') setTableStatus(o.table, 'COOKING');
+  if(o.status==='READY') toast('🔔 โต๊ะ '+o.table+': อาหารพร้อมแล้ว');
+  render();
+}
+function callStaff(){
+  state.calls.push({ id: uid('c'), table: state.table, type:'staff', ts: Date.now(), resolved:false });
+  toast('เรียกพนักงานแล้ว กรุณารอสักครู่');
+  render();
+}
+function requestBill(){
+  setTableStatus(state.table, 'WAITING_PAYMENT');
+  state.calls.push({ id: uid('c'), table: state.table, type:'bill', ts: Date.now(), resolved:false });
+  toast('แจ้งขอคิดเงินแล้ว');
+  render();
+}
+function resolveCall(id){ const c = state.calls.find(x=>x.id===id); if(c) c.resolved = true; render(); }
+
+function billLineItems(tableNum){
+  const lines = [];
+  activeOrdersForTable(tableNum).forEach(o=>{
+    o.items.forEach((it, idx)=>{
+      const toppingsTotal = it.toppings.reduce((s,t)=>s+t.price,0);
+      lines.push({ ref:o.id+'#'+idx, orderId:o.id, idx, name:it.name, qty:it.qty,
+        unitPrice:it.unitPrice, toppings:it.toppings, note:it.note,
+        lineTotal:(it.unitPrice+toppingsTotal)*it.qty });
+    });
+  });
+  return lines;
+}
+function changeLineQty(orderId, idx, delta){
+  const o = state.orders.find(x=>x.id===orderId);
+  const it = o.items[idx];
+  it.qty = Math.max(1, it.qty + delta);
+  render();
+}
+function removeLine(orderId, idx){
+  const o = state.orders.find(x=>x.id===orderId);
+  o.items.splice(idx,1);
+  render();
+}
+function addMenuItemToTable(tableNum, menuItemId){
+  let o = activeOrdersForTable(tableNum).slice(-1)[0];
+  const mi = findItem(menuItemId);
+  if(!o){
+    state.orderCounter++;
+    o = { id: uid('o'), num:'A'+String(state.orderCounter).padStart(4,'0'), table:tableNum, status:'ACCEPTED', createdAt: Date.now(), items:[] };
+    state.orders.push(o);
+  }
+  o.items.push({ name:mi.name, unitPrice:mi.price, qty:1, spice:'NONE', toppings:[], note:'' });
+  state.addingItem = false;
+  render();
+}
+function confirmPayment(tableNum){
+  const lines = billLineItems(tableNum);
+  const subtotal = lines.reduce((s,l)=>s+l.lineTotal,0);
+  const { discount, service, vat } = state.billDraft;
+  const afterDisc = subtotal - discount;
+  const svc = afterDisc * (service/100);
+  const vatAmt = (afterDisc+svc) * (vat/100);
+  const total = afterDisc+svc+vatAmt;
+  state.payments.push({ id: uid('p'), table: tableNum, total, ts: Date.now() });
+  activeOrdersForTable(tableNum).forEach(o=> o.status='SERVED');
+  setTableStatus(tableNum, 'EMPTY');
+  state.cashierSelectedTable = null;
+  state.billDraft = { discount:0, service:0, vat:7, method:'QR_PROMPTPAY', qrShown:false };
+  toast('ชำระเงินสำเร็จ โต๊ะ '+tableNum+' ว่างแล้ว');
+  render();
+}
+function toggleAvailability(itemId){
+  const it = findItem(itemId);
+  it.available = !it.available;
+  render();
+}
+
+/* =========================================================
+   RENDER: SWITCHER
+   ========================================================= */
+function renderSwitcher(){
+  const modes = [ ['home','🏠 หน้าแรก'], ['customer','🧑‍🍳 ลูกค้า'], ['kitchen','🔥 ครัว'], ['cashier','💳 แคชเชียร์'], ['admin','⚙️ แอดมิน'] ];
+  document.getElementById('switcher').innerHTML =
+    `<span class="brand">POS Demo</span>` +
+    modes.map(([m,l])=>`<button data-switch="${m}" class="${state.mode===m?'active':''}">${l}</button>`).join('') +
+    `<span class="hint">ทุกมุมมองแชร์ข้อมูลเดียวกันแบบเรียลไทม์</span>`;
+}
+
+/* =========================================================
+   RENDER: HOME
+   ========================================================= */
+function renderHome(){
+  return `
+  <div class="home-hero">
+    <h1>ระบบ POS ร้านอาหาร</h1>
+    <p>ดีโมแบบคลิกได้จริงทั้งระบบ — สลับมุมมองด้านบนแล้วลองสั่งอาหารจากฝั่งลูกค้า แล้วไปดูที่ฝั่งครัว/แคชเชียร์ จะอัปเดตให้ทันที</p>
+  </div>
+  <div class="role-grid">
+    <button class="role-card" data-switch="customer"><div class="emoji">🧑‍🍳</div><h3>ลูกค้า</h3><p>สแกน QR ที่โต๊ะ สั่งอาหาร ติดตามสถานะแบบเรียลไทม์</p></button>
+    <button class="role-card" data-switch="kitchen"><div class="emoji">🔥</div><h3>ห้องครัว</h3><p>Kitchen Display System รับออเดอร์และอัปเดตสถานะ</p></button>
+    <button class="role-card" data-switch="cashier"><div class="emoji">💳</div><h3>แคชเชียร์</h3><p>ดูสถานะโต๊ะ คิดเงิน ออก QR PromptPay</p></button>
+    <button class="role-card" data-switch="admin"><div class="emoji">⚙️</div><h3>ผู้ดูแลระบบ</h3><p>จัดการเมนู ดูยอดขาย</p></button>
+  </div>`;
+}
+
+/* =========================================================
+   RENDER: CUSTOMER
+   ========================================================= */
+function renderCustomer(){
+  const tables = state.tables.map(t=>t.number);
+  let body = '';
+  if(state.subtab==='menu') body = renderMenuBrowser();
+  else if(state.subtab==='cart') body = renderCartView();
+  else body = renderStatusView();
+
+  return `
+    <div class="table-picker">
+      ${tables.map(n=>`<button data-set-table="${n}" class="${state.table===n?'active':''}">โต๊ะ ${n}</button>`).join('')}
+    </div>
+    <div class="subtabs">
+      <button data-subtab="menu" class="${state.subtab==='menu'?'active':''}">เมนู</button>
+      <button data-subtab="cart" class="${state.subtab==='cart'?'active':''}">ตะกร้า (${cart().length})</button>
+      <button data-subtab="status" class="${state.subtab==='status'?'active':''}">ติดตามออเดอร์</button>
+    </div>
+    ${body}
+    <div class="action-bar">
+      <button data-action="call-staff">🔔<br>เรียกพนักงาน</button>
+      <button data-action="request-bill">🧾<br>เรียกเก็บเงิน</button>
+      <button class="cart-btn" data-subtab="cart">🛍️ ตะกร้า
+        ${cart().length>0?`<span class="cart-badge">${cart().length}</span>`:''}
+      </button>
+    </div>`;
+}
+function renderMenuBrowser(){
+  const q = state.search.trim();
+  const cats = q
+    ? MENU.map(c=>({...c, items:c.items.filter(i=>i.name.includes(q))})).filter(c=>c.items.length)
+    : MENU.filter(c=>c.id===state.activeCat);
+  return `
+    <div class="searchbar"><input id="search-input" placeholder="ค้นหาเมนู..." value="${state.search}" oninput="onSearchInput(this.value)"/></div>
+    ${!q ? `<div class="cat-pills">${MENU.map(c=>`<button data-cat="${c.id}" class="${state.activeCat===c.id?'active':''}">${c.name}</button>`).join('')}</div>` : ''}
+    ${cats.map(c=>`
+      <div style="padding:16px 20px 0"><h3 style="margin:0 0 10px;font-size:16px;">${c.name}</h3>
+      <div class="menu-grid" style="padding:0">
+        ${c.items.map(it=>`
+          <div class="item-card ${it.available?'':'unavailable'}" ${it.available?`data-open-item="${it.id}"`:''}>
+            <img src="${it.img}" alt="${it.name}"/>
+            <div class="body">
+              <div class="name">${it.name}${!it.available?' (ของหมด)':''}</div>
+              <div class="price">${it.price} บาท</div>
+            </div>
+          </div>`).join('')}
+      </div></div>`).join('') || `<p style="padding:20px;text-align:center;color:var(--ink-faint)">ไม่พบเมนูที่ค้นหา</p>`}
+    <div style="height:80px"></div>`;
+}
+function onSearchInput(v){
+  state.search = v;
+  renderBodyOnly();
+  const el = document.getElementById('search-input');
+  if(el){ el.focus(); const pos = v.length; el.setSelectionRange(pos,pos); }
+}
+function onBillFieldInput(field, value, id){
+  state.billDraft[field] = Number(value)||0;
+  const prevPos = document.getElementById(id)?.selectionStart;
+  renderBodyOnly();
+  const el = document.getElementById(id);
+  if(el){ el.focus(); if(prevPos!=null) el.setSelectionRange(prevPos,prevPos); }
+}
+
+let modalState = null; // customer item picker: { itemId, qty, spice, toppingIds, note }
+let formState = null;  // admin menu item form: { mode, itemId, categoryId, name, price, desc, img, spicy, toppings:[{id,name,price}] }
+
+function renderOverlay(){
+  const root = document.getElementById('modal-root');
+  if(modalState) return renderItemPicker(root);
+  if(formState) return renderMenuForm(root);
+  root.innerHTML = '';
+}
+function renderItemPicker(root){
+  const it = findItem(modalState.itemId);
+  const toppingsTotal = it.toppings.filter(t=>modalState.toppingIds.includes(t.id)).reduce((s,t)=>s+t.price,0);
+  const total = (it.price+toppingsTotal)*modalState.qty;
+  root.innerHTML = `
+  <div class="overlay" data-close-modal>
+    <div class="sheet">
+      <img src="${it.img}" alt="${it.name}"/>
+      <div class="sheet-body">
+        <h2>${it.name}</h2>
+        <p class="desc">${it.desc}</p>
+        <p class="price">${it.price} บาท</p>
+        ${it.spicy ? `
+        <div class="section-label">ระดับความเผ็ด</div>
+        <div class="pill-row">${Object.entries(SPICE_LABELS).map(([k,l])=>`<button data-spice="${k}" class="${modalState.spice===k?'sel':''}">${l}</button>`).join('')}</div>` : ''}
+        ${it.toppings.length ? `
+        <div class="section-label">เพิ่มท็อปปิ้ง</div>
+        ${it.toppings.map(t=>`
+          <label class="topping-row"><span><input type="checkbox" ${modalState.toppingIds.includes(t.id)?'checked':''} data-topping="${t.id}"/> ${t.name}</span><span>+${t.price} บาท</span></label>`).join('')}` : ''}
+        <div class="section-label">หมายเหตุ</div>
+        <textarea class="note-input" rows="2" placeholder="เช่น ไม่ใส่ผัก" oninput="modalState.note=this.value">${modalState.note}</textarea>
+        <div class="qty-row">
+          <span class="section-label" style="margin:0">จำนวน</span>
+          <div class="stepper">
+            <button data-qty="-1">−</button><span id="qty-display">${modalState.qty}</span><button data-qty="1">+</button>
+          </div>
+        </div>
+        <button class="big-btn" data-action="add-to-cart">เพิ่มลงตะกร้า · ${money(total)} บาท</button>
+      </div>
+    </div>
+  </div>`;
+}
+function openItemModal(id){
+  const it = findItem(id);
+  modalState = { itemId:id, qty:1, spice:'NONE', toppingIds:[], note:'' };
+  renderOverlay();
+}
+
+/* ---- admin: add/edit menu item form ---- */
+function openMenuForm(itemId){
+  if(itemId){
+    const it = findItem(itemId);
+    const cat = MENU.find(c=>c.items.includes(it));
+    formState = { mode:'edit', itemId, categoryId:cat.id, name:it.name, price:String(it.price),
+      desc:it.desc||'', img:it.img||'', spicy:it.spicy, toppings: it.toppings.map(t=>({id:t.id, name:t.name, price:String(t.price)})) };
+  } else {
+    formState = { mode:'create', itemId:null, categoryId: MENU[0].id, name:'', price:'', desc:'', img:'', spicy:true, toppings:[] };
+  }
+  renderOverlay();
+}
+function closeMenuForm(){ formState = null; renderOverlay(); }
+function renderMenuForm(root){
+  const f = formState;
+  root.innerHTML = `
+  <div class="overlay" data-close-modal>
+    <div class="sheet">
+      <div class="sheet-body">
+        <h2>${f.mode==='create' ? 'เพิ่มเมนูใหม่' : 'แก้ไขเมนู'}</h2>
+
+        <div class="section-label">ชื่อเมนู</div>
+        <input class="note-input" id="mf-name" value="${f.name}" placeholder="เช่น ผัดกะเพราหมูสับ" oninput="formState.name=this.value"/>
+
+        <div class="section-label">หมวดหมู่</div>
+        <select class="note-input" oninput="formState.categoryId=this.value" onchange="formState.categoryId=this.value">
+          ${MENU.map(c=>`<option value="${c.id}" ${f.categoryId===c.id?'selected':''}>${c.name}</option>`).join('')}
+        </select>
+
+        <div class="section-label">ราคา (บาท)</div>
+        <input class="note-input" id="mf-price" type="number" value="${f.price}" placeholder="60" oninput="formState.price=this.value"/>
+
+        <div class="section-label">รายละเอียด</div>
+        <textarea class="note-input" rows="2" placeholder="คำอธิบายเมนู" oninput="formState.desc=this.value">${f.desc}</textarea>
+
+        <div class="section-label">URL รูปภาพ</div>
+        <input class="note-input" id="mf-img" value="${f.img}" placeholder="https://..." oninput="formState.img=this.value"/>
+
+        <div class="section-label">ตัวเลือกความเผ็ด</div>
+        <div class="pill-row">
+          <button data-mf-spicy="1" class="${f.spicy?'sel':''}">มีตัวเลือกเผ็ด</button>
+          <button data-mf-spicy="0" class="${!f.spicy?'sel':''}">ไม่มี</button>
+        </div>
+
+        <div class="section-label">ท็อปปิ้ง (ถ้ามี)</div>
+        ${f.toppings.map((t,i)=>`
+          <div style="display:flex;gap:6px;margin-bottom:6px;align-items:center">
+            <input class="note-input" style="flex:2" placeholder="ชื่อท็อปปิ้ง" value="${t.name}" oninput="formState.toppings[${i}].name=this.value"/>
+            <input class="note-input" style="flex:1" type="number" placeholder="ราคา" value="${t.price}" oninput="formState.toppings[${i}].price=this.value"/>
+            <button data-mf-remove-topping="${i}" style="color:var(--ink-faint);flex:none">✕</button>
+          </div>`).join('')}
+        <button class="ghost-btn" data-action="mf-add-topping">+ เพิ่มท็อปปิ้ง</button>
+
+        <button class="big-btn" data-action="mf-save">${f.mode==='create' ? 'เพิ่มเมนูนี้' : 'บันทึกการแก้ไข'}</button>
+        ${f.mode==='edit' ? `<button class="ghost-btn" style="margin-top:8px;color:var(--chili)" data-action="mf-delete">ลบเมนูนี้</button>` : ''}
+        <button class="ghost-btn" style="margin-top:8px" data-action="mf-cancel">ยกเลิก</button>
+      </div>
+    </div>
+  </div>`;
+}
+function saveMenuForm(){
+  const f = formState;
+  const name = f.name.trim();
+  const price = Number(f.price);
+  if(!name || !price || price<=0){ toast('กรุณากรอกชื่อเมนูและราคาให้ถูกต้อง'); return; }
+  const toppings = f.toppings
+    .filter(t=>t.name.trim())
+    .map(t=>({ id: t.id || uid('t'), name: t.name.trim(), price: Number(t.price)||0 }));
+
+  if(f.mode==='create'){
+    const item = { id: uid('m'), name, price, desc: f.desc.trim(), img: f.img.trim() || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
+      spicy: f.spicy, available: true, toppings };
+    MENU.find(c=>c.id===f.categoryId).items.push(item);
+    toast(`เพิ่มเมนู "${name}" แล้ว`);
+  } else {
+    const it = findItem(f.itemId);
+    const oldCat = MENU.find(c=>c.items.includes(it));
+    it.name = name; it.price = price; it.desc = f.desc.trim();
+    if(f.img.trim()) it.img = f.img.trim();
+    it.spicy = f.spicy; it.toppings = toppings;
+    if(oldCat.id !== f.categoryId){
+      oldCat.items = oldCat.items.filter(x=>x.id!==it.id);
+      MENU.find(c=>c.id===f.categoryId).items.push(it);
+    }
+    toast(`บันทึกเมนู "${name}" แล้ว`);
+  }
+  formState = null;
+  renderOverlay();
+  renderBodyOnly();
+}
+function deleteMenuFormItem(){
+  const f = formState;
+  if(!f || f.mode!=='edit') return;
+  MENU.find(c=>c.id===f.categoryId).items = MENU.find(c=>c.id===f.categoryId).items.filter(x=>x.id!==f.itemId);
+  toast('ลบเมนูแล้ว');
+  formState = null;
+  renderOverlay();
+  renderBodyOnly();
+}
+
+function renderCartView(){
+  const items = cart();
+  const total = items.reduce((s,l)=>{
+    const tt = l.menuItem.toppings.filter(t=>l.toppingIds.includes(t.id)).reduce((a,t)=>a+t.price,0);
+    return s + (l.menuItem.price+tt)*l.qty;
+  },0);
+  return `
+  <div style="padding:16px 20px 100px">
+    ${items.length===0 ? `<p style="text-align:center;color:var(--ink-faint);padding:60px 0">ยังไม่มีรายการในตะกร้า</p>` : items.map((l,idx)=>{
+      const topp = l.menuItem.toppings.filter(t=>l.toppingIds.includes(t.id));
+      const tt = topp.reduce((s,t)=>s+t.price,0);
+      const lt = (l.menuItem.price+tt)*l.qty;
+      return `<div class="cart-line">
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between"><b style="font-size:13px">${l.menuItem.name} × ${l.qty}</b>
+          <button data-remove-cart="${idx}" style="color:var(--ink-faint)">✕</button></div>
+          <div class="meta">${SPICE_LABELS[l.spice]||''}${topp.length?' · '+topp.map(t=>t.name).join(', '):''}${l.note?' · '+l.note:''}</div>
+          <div class="lprice">${money(lt)} บาท</div>
+        </div></div>`;
+    }).join('')}
+    ${items.length>0 ? `
+    <div style="display:flex;justify-content:space-between;font-weight:800;font-size:17px;margin:16px 0">
+      <span>รวมทั้งหมด</span><span>${money(total)} บาท</span>
+    </div>
+    <button class="big-btn" data-action="submit-order">สั่งอาหาร</button>` : ''}
+  </div>`;
+}
+function renderStatusView(){
+  const orders = activeOrdersForTable(state.table).slice().reverse();
+  if(orders.length===0) return `<p style="text-align:center;color:var(--ink-faint);padding:60px 20px">ยังไม่มีออเดอร์</p><div style="height:80px"></div>`;
+  return `<div style="padding:16px 20px 100px">
+    ${orders.map(o=>{
+      const cur = STEPS.findIndex(s=>s.s===o.status);
+      return `<div class="status-card">
+        <div class="head"><b>ออเดอร์ #${o.num}</b><span style="color:var(--ink-faint)">${new Date(o.createdAt).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}</span></div>
+        ${STEPS.map((s,i)=>`<div class="step ${i<=cur?'done':''}"><span class="dot"></span>${s.l}</div>`).join('')}
+        <div class="order-items-mini">${o.items.map(it=>`<div><span>${it.name} × ${it.qty}</span><span>${money(it.unitPrice*it.qty)} บาท</span></div>`).join('')}</div>
+      </div>`;
+    }).join('')}
+    <button class="big-btn" data-subtab="menu">สั่งอาหารเพิ่ม</button>
+  </div>`;
+}
+
+/* =========================================================
+   RENDER: KITCHEN
+   ========================================================= */
+function renderKitchen(){
+  const orders = state.orders.filter(o=>['PENDING','ACCEPTED','COOKING','READY'].includes(o.status))
+    .sort((a,b)=>a.createdAt-b.createdAt);
+  const pendingCall = state.calls.find(c=>!c.resolved);
+  return `
+  <div class="kds">
+    <div class="kds-header">
+      <h2>🍳 Kitchen Display</h2>
+      <span class="sub">${orders.length} ออเดอร์กำลังดำเนินการ</span>
+    </div>
+    ${pendingCall ? `<div class="call-banner">🔔 โต๊ะ ${pendingCall.table} ${pendingCall.type==='bill'?'ขอคิดเงิน':'เรียกพนักงาน'}
+      <button data-resolve-call="${pendingCall.id}">รับทราบ</button></div>` : ''}
+    <div class="kds-grid">
+      ${orders.length===0 ? `<div class="empty-note">ยังไม่มีออเดอร์เข้ามา</div>` : orders.map(o=>{
+        const next = NEXT[o.status];
+        return `<div class="kcard ${o.status==='PENDING'?'new-order':o.status==='READY'?'st-ready':'st-cooking'}">
+          <div class="top">
+            <div><div class="tnum">โต๊ะ ${o.table}</div><div class="onum">ออเดอร์ #${o.num}</div></div>
+            <div>${o.status==='PENDING'?'<div class="newbadge">NEW</div>':''}<div class="timer" data-created="${o.createdAt}"></div></div>
+          </div>
+          <div class="kitems">
+            ${o.items.map(it=>`<div>${it.name} × ${it.qty}${(it.spice&&it.spice!=='NONE')||it.toppings.length||it.note?`<div class="note">${[SPICE_LABELS[it.spice],it.toppings.map(t=>t.name).join(', '),it.note].filter(Boolean).join(' · ')}</div>`:''}</div>`).join('')}
+          </div>
+          ${next ? `<button class="kbtn" data-advance="${o.id}">${next.l}</button>` : `<div class="kbtn served">เสิร์ฟแล้ว</div>`}
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+/* =========================================================
+   RENDER: CASHIER
+   ========================================================= */
+function renderCashier(){
+  if(state.cashierSelectedTable) return renderBillPanel(state.cashierSelectedTable);
+  const pendingCall = state.calls.find(c=>!c.resolved);
+  return `
+    ${pendingCall ? `<div class="call-banner" style="background:var(--chili)">🔔 โต๊ะ ${pendingCall.table} ${pendingCall.type==='bill'?'ขอคิดเงิน':'เรียกพนักงาน'}
+      <button data-resolve-call="${pendingCall.id}">รับทราบ</button></div>` : ''}
+    <div class="table-grid">
+      ${state.tables.map(t=>`
+        <button class="tcard ${t.status}" data-open-table="${t.number}">
+          <div class="tn">โต๊ะ ${t.number}</div>
+          <div class="st">${({EMPTY:'ว่าง',OCCUPIED:'มีลูกค้า',COOKING:'กำลังทำอาหาร',WAITING_PAYMENT:'รอคิดเงิน',PAID:'ชำระเงินแล้ว'})[t.status]}</div>
+        </button>`).join('')}
+    </div>`;
+}
+function renderBillPanel(tableNum){
+  const lines = billLineItems(tableNum);
+  const subtotal = lines.reduce((s,l)=>s+l.lineTotal,0);
+  const { discount, service, vat, method, qrShown } = state.billDraft;
+  const afterDisc = subtotal-discount;
+  const svc = afterDisc*(service/100);
+  const vatAmt = (afterDisc+svc)*(vat/100);
+  const total = afterDisc+svc+vatAmt;
+  return `
+  <div class="bill-panel">
+    <button class="ghost-btn" style="margin-bottom:14px" data-close-bill>← กลับไปหน้าโต๊ะ</button>
+    <div class="bill-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>รายการอาหาร — โต๊ะ ${tableNum}</b>
+        <button data-action="toggle-add-item" style="color:var(--chili);font-size:13px;font-weight:700">+ เพิ่มเมนู</button>
+      </div>
+      ${state.addingItem ? `<div class="add-item-list">
+        ${MENU.flatMap(c=>c.items).map(it=>`<button data-add-item="${it.id}">${it.name}<span style="color:var(--ink-faint)">${it.price} บาท</span></button>`).join('')}
+      </div>` : ''}
+      ${lines.length===0 ? `<p style="color:var(--ink-faint);font-size:13px;padding:10px 0">ยังไม่มีรายการ</p>` : lines.map(l=>`
+        <div class="bill-line">
+          <span class="nm">${l.name}${l.note?` <span style="color:var(--ink-faint)">(${l.note})</span>`:''}</span>
+          <span class="qty-mini"><button data-qty-line="${l.orderId}|${l.idx}|-1">−</button>${l.qty}<button data-qty-line="${l.orderId}|${l.idx}|1">+</button></span>
+          <span style="width:60px;text-align:right">${money(l.lineTotal)}</span>
+          <button data-remove-line="${l.orderId}|${l.idx}" style="color:var(--ink-faint)">✕</button>
+        </div>`).join('')}
+    </div>
+    <div class="bill-card">
+      <b>สรุปยอด</b>
+      <div class="field-row">
+        <div><label>ส่วนลด (บาท)</label><input id="bill-discount" type="number" value="${discount}" oninput="onBillFieldInput('discount', this.value, 'bill-discount')"/></div>
+        <div><label>Service (%)</label><input id="bill-service" type="number" value="${service}" oninput="onBillFieldInput('service', this.value, 'bill-service')"/></div>
+        <div><label>VAT (%)</label><input id="bill-vat" type="number" value="${vat}" oninput="onBillFieldInput('vat', this.value, 'bill-vat')"/></div>
+      </div>
+      <div class="sum-row"><span>ยอดรวม</span><span>${money(subtotal)} บาท</span></div>
+      <div class="sum-row"><span>ส่วนลด</span><span>-${money(discount)} บาท</span></div>
+      <div class="sum-row"><span>Service Charge</span><span>+${money(svc)} บาท</span></div>
+      <div class="sum-row"><span>VAT</span><span>+${money(vatAmt)} บาท</span></div>
+      <div class="sum-row total"><span>ยอดสุทธิ</span><span>${money(total)} บาท</span></div>
+      <div class="method-row">
+        <button class="${method==='QR_PROMPTPAY'?'sel':''}" data-method="QR_PROMPTPAY">QR PromptPay</button>
+        <button class="${method==='CASH'?'sel':''}" data-method="CASH">เงินสด</button>
+      </div>
+      ${!qrShown ? `<button class="big-btn" data-action="show-qr">รับชำระเงิน</button>` : `
+      <div class="qr-box">
+        <canvas id="qr-canvas" width="180" height="180"></canvas>
+        <p style="font-size:12px;color:var(--ink-faint);margin:8px 0">ตัวอย่าง QR (Demo) — ยอด ${money(total)} บาท</p>
+        <button class="big-btn jade" data-action="confirm-payment">ยืนยันรับเงินแล้ว</button>
+      </div>`}
+    </div>
+  </div>`;
+}
+function drawFakeQr(){
+  const canvas = document.getElementById('qr-canvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const cells = 18, size = canvas.width/cells;
+  let seed = state.cashierSelectedTable*7919 + Math.floor(state.payments.length);
+  function rnd(){ seed = (seed*1103515245+12345)%2147483648; return seed/2147483648; }
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#2B2118';
+  for(let y=0;y<cells;y++) for(let x=0;x<cells;x++){
+    const isFinder = (x<4&&y<4)||(x>cells-5&&y<4)||(x<4&&y>cells-5);
+    if(isFinder ? (x%3!==1||y%3!==1) : rnd()>0.55) ctx.fillRect(x*size,y*size,size-1,size-1);
+  }
+}
+
+/* =========================================================
+   RENDER: ADMIN
+   ========================================================= */
+function renderAdmin(){
+  const today = new Date().setHours(0,0,0,0);
+  const todaySales = state.payments.filter(p=>p.ts>=today).reduce((s,p)=>s+p.total,0);
+  const soldCount = {};
+  state.orders.forEach(o=>o.items.forEach(it=>{ soldCount[it.name]=(soldCount[it.name]||0)+it.qty; }));
+  const ranked = Object.entries(soldCount).sort((a,b)=>b[1]-a[1]);
+  return `
+  <div class="admin-grid">
+    <div class="stat-card">
+      <div style="font-size:12px;opacity:.6">ยอดขายวันนี้</div>
+      <div class="num">${money(todaySales)} บาท</div>
+      <div style="font-size:12px;opacity:.6">${state.payments.filter(p=>p.ts>=today).length} บิลที่ชำระแล้ว</div>
+    </div>
+    <div class="admin-list">
+      <h3>เมนูขายดี</h3>
+      ${ranked.length===0?'<p style="color:var(--ink-faint);font-size:13px">ยังไม่มีข้อมูล</p>':ranked.slice(0,5).map(([n,q],i)=>`<div class="admin-row"><span>${i+1}. ${n}</span><span>${q} จาน</span></div>`).join('')}
+    </div>
+    <div class="admin-list">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">จัดการเมนู</h3>
+        <button data-action="mf-open-new" style="color:var(--chili);font-size:13px;font-weight:700">+ เพิ่มเมนูใหม่</button>
+      </div>
+      ${MENU.flatMap(c=>c.items).map(it=>`
+        <div class="admin-row"><span>${it.name} <span style="color:var(--ink-faint)">· ${it.price} บาท</span></span>
+          <span style="display:flex;gap:6px">
+            <button class="toggle-btn ${it.available?'on':'off'}" data-toggle-avail="${it.id}">${it.available?'พร้อมขาย':'ของหมด'}</button>
+            <button class="toggle-btn" style="background:rgba(43,33,24,.06);color:var(--ink-soft)" data-mf-edit="${it.id}">แก้ไข</button>
+          </span>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+/* =========================================================
+   MAIN RENDER
+   ========================================================= */
+function renderBodyOnly(){
+  const app = document.getElementById('app');
+  if(state.mode==='home') app.innerHTML = renderHome();
+  else if(state.mode==='customer') app.innerHTML = renderCustomer();
+  else if(state.mode==='kitchen') app.innerHTML = renderKitchen();
+  else if(state.mode==='cashier') app.innerHTML = renderCashier();
+  else if(state.mode==='admin') app.innerHTML = renderAdmin();
+  drawFakeQr();
+  tickTimers();
+}
+function render(){
+  renderSwitcher();
+  renderBodyOnly();
+  renderOverlay();
+  detectNewOrdersForBeep();
+}
+function detectNewOrdersForBeep(){
+  if(state.mode!=='kitchen') return;
+  const newOnes = state.orders.filter(o=>!state.seenOrderIds.has(o.id));
+  if(newOnes.length>0){
+    beep(3);
+    newOnes.forEach(o=>state.seenOrderIds.add(o.id));
+  }
+}
+function tickTimers(){
+  document.querySelectorAll('[data-created]').forEach(el=>{
+    const created = Number(el.dataset.created);
+    const s = Math.floor((Date.now()-created)/1000);
+    const m = Math.floor(s/60), ss = s%60;
+    el.textContent = m+':'+String(ss).padStart(2,'0');
+    el.classList.toggle('urgent', m>=10);
+  });
+}
+setInterval(()=>{ if(state.mode==='kitchen') tickTimers(); }, 1000);
+
+/* =========================================================
+   EVENTS (delegation)
+   ========================================================= */
+document.addEventListener('click', (e)=>{
+  const t = e.target;
+  const sw = t.closest('[data-switch]'); if(sw){ state.mode = sw.dataset.switch; render(); return; }
+  const st = t.closest('[data-subtab]'); if(st){ state.subtab = st.dataset.subtab; renderBodyOnly(); return; }
+  const setTable = t.closest('[data-set-table]'); if(setTable){ state.table = Number(setTable.dataset.setTable); renderBodyOnly(); return; }
+  const cat = t.closest('[data-cat]'); if(cat){ state.activeCat = cat.dataset.cat; renderBodyOnly(); return; }
+  const openItem = t.closest('[data-open-item]'); if(openItem){ openItemModal(openItem.dataset.openItem); return; }
+  const closeModal = t.closest('[data-close-modal]'); if(closeModal && t===closeModal){ modalState=null; formState=null; renderOverlay(); return; }
+  const spiceBtn = t.closest('[data-spice]'); if(spiceBtn){ modalState.spice = spiceBtn.dataset.spice; renderOverlay(); return; }
+  const qtyBtn = t.closest('[data-qty]'); if(qtyBtn){ modalState.qty = Math.max(1, modalState.qty + Number(qtyBtn.dataset.qty)); renderOverlay(); return; }
+  const addCartBtn = t.closest('[data-action="add-to-cart"]'); if(addCartBtn){
+    const it = findItem(modalState.itemId);
+    cart().push({ menuItem: it, qty: modalState.qty, spice: modalState.spice, toppingIds: [...modalState.toppingIds], note: modalState.note });
+    toast(`เพิ่ม "${it.name}" ลงตะกร้าแล้ว`);
+    modalState = null; renderOverlay(); renderBodyOnly(); return;
+  }
+  const removeCart = t.closest('[data-remove-cart]'); if(removeCart){ cart().splice(Number(removeCart.dataset.removeCart),1); renderBodyOnly(); return; }
+  const submitBtn = t.closest('[data-action="submit-order"]'); if(submitBtn){ submitOrder(); return; }
+  const callStaffBtn = t.closest('[data-action="call-staff"]'); if(callStaffBtn){ callStaff(); return; }
+  const reqBillBtn = t.closest('[data-action="request-bill"]'); if(reqBillBtn){ requestBill(); return; }
+  const advBtn = t.closest('[data-advance]'); if(advBtn){ beep(1); advanceOrder(advBtn.dataset.advance); return; }
+  const resolveBtn = t.closest('[data-resolve-call]'); if(resolveBtn){ resolveCall(resolveBtn.dataset.resolveCall); return; }
+  const openTable = t.closest('[data-open-table]'); if(openTable){ state.cashierSelectedTable = Number(openTable.dataset.openTable); renderBodyOnly(); return; }
+  const closeBill = t.closest('[data-close-bill]'); if(closeBill){ state.cashierSelectedTable=null; state.billDraft={discount:0,service:0,vat:7,method:'QR_PROMPTPAY',qrShown:false}; renderBodyOnly(); return; }
+  const toggleAdd = t.closest('[data-action="toggle-add-item"]'); if(toggleAdd){ state.addingItem = !state.addingItem; renderBodyOnly(); return; }
+  const addItem = t.closest('[data-add-item]'); if(addItem){ addMenuItemToTable(state.cashierSelectedTable, addItem.dataset.addItem); return; }
+  const qtyLine = t.closest('[data-qty-line]'); if(qtyLine){ const [oid,idx,d]=qtyLine.dataset.qtyLine.split('|'); changeLineQty(oid, Number(idx), Number(d)); return; }
+  const removeLineBtn = t.closest('[data-remove-line]'); if(removeLineBtn){ const [oid,idx]=removeLineBtn.dataset.removeLine.split('|'); removeLine(oid, Number(idx)); return; }
+  const methodBtn = t.closest('[data-method]'); if(methodBtn){ state.billDraft.method = methodBtn.dataset.method; renderBodyOnly(); return; }
+  const showQr = t.closest('[data-action="show-qr"]'); if(showQr){ state.billDraft.qrShown = true; renderBodyOnly(); return; }
+  const confirmPay = t.closest('[data-action="confirm-payment"]'); if(confirmPay){ confirmPayment(state.cashierSelectedTable); return; }
+  const toggleAvail = t.closest('[data-toggle-avail]'); if(toggleAvail){ toggleAvailability(toggleAvail.dataset.toggleAvail); return; }
+
+  /* ---- admin menu form ---- */
+  const mfOpenNew = t.closest('[data-action="mf-open-new"]'); if(mfOpenNew){ openMenuForm(null); return; }
+  const mfEdit = t.closest('[data-mf-edit]'); if(mfEdit){ openMenuForm(mfEdit.dataset.mfEdit); return; }
+  const mfSpicy = t.closest('[data-mf-spicy]'); if(mfSpicy){ formState.spicy = mfSpicy.dataset.mfSpicy==='1'; renderOverlay(); return; }
+  const mfAddTopping = t.closest('[data-action="mf-add-topping"]'); if(mfAddTopping){ formState.toppings.push({name:'',price:''}); renderOverlay(); return; }
+  const mfRemoveTopping = t.closest('[data-mf-remove-topping]'); if(mfRemoveTopping){ formState.toppings.splice(Number(mfRemoveTopping.dataset.mfRemoveTopping),1); renderOverlay(); return; }
+  const mfSave = t.closest('[data-action="mf-save"]'); if(mfSave){ saveMenuForm(); return; }
+  const mfDelete = t.closest('[data-action="mf-delete"]'); if(mfDelete){ deleteMenuFormItem(); return; }
+  const mfCancel = t.closest('[data-action="mf-cancel"]'); if(mfCancel){ closeMenuForm(); return; }
+});
+document.addEventListener('change', (e)=>{
+  const topping = e.target.closest('[data-topping]');
+  if(topping){
+    const id = topping.dataset.topping;
+    const i = modalState.toppingIds.indexOf(id);
+    if(i>-1) modalState.toppingIds.splice(i,1); else modalState.toppingIds.push(id);
+    renderOverlay();
+  }
+});
+
+/* init */
+render();
+</script>
+</body>
+</html>
